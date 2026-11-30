@@ -5,6 +5,7 @@ import { authController as auth } from "../controllers/auth.controller.js";
 import { projectController as projects } from "../controllers/project.controller.js";
 import { matchController as matches } from "../controllers/match.controller.js";
 import { userController as users } from "../controllers/user.controller.js";
+import { coverController as covers, coverBody } from "../controllers/cover.controller.js";
 export const routes = Router();
 const authRoutes = Router();
 authRoutes.use(rateLimit("auth", 30, 900), (_req, res, next) => {
@@ -24,6 +25,7 @@ authRoutes.get("/oauth/:provider/callback", auth.oauthCallback);
 routes.use("/auth", authRoutes);
 routes.get("/projects", projects.list);
 routes.get("/projects/:id", projects.detail);
+routes.get("/projects/:id/cover", covers.read);
 routes.use(authenticate, (_req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
   next();
@@ -41,6 +43,7 @@ developer.use(requireRole("DEVELOPER"));
 developer.get("/projects", projects.mine);
 developer.post("/projects", projects.create);
 developer.put("/projects/:id", projects.edit);
+developer.put("/projects/:id/cover", rateLimit("cover", 20, 3600), coverBody, covers.upload);
 developer.get("/revocations", matches.revocations);
 developer.post("/revocations/:id/declare", matches.declare);
 routes.use("/developer", developer);

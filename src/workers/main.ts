@@ -14,6 +14,10 @@ import {
   cleanupTechnicalRecords,
 } from "./dispatcher.js";
 import { closeMailer } from "../integrations/mailer.js";
+import { initTelemetry, telemetry } from "../config/telemetry.js";
+import { storageEnabled } from "../integrations/azure-storage.js";
+import { pollProjectEvents } from "./storage-queue.worker.js";
+initTelemetry("hello-cliente-worker");
 const connection = workerRedis();
 await db.$connect();
 const notifications = new Worker(
@@ -68,14 +72,28 @@ async function tick() {
 }
 const timer = setInterval(() => void tick(), 15000);
 void tick();
-logger.info("workers_started");
+// Fila de eventos de projeto no Azure Queue Storage (consulta a cada 5 s, sem sobreposição).
+let activePoll: Promise<void> | undefined;
+async function pollQueue() {
+  if (stopping || activePoll) return;
+  activePoll = pollProjectEvents()
+    .then(() => undefined)
+    .catch(() => logger.error("storage_queue_poll_failed"));
+  await activePoll;
+  activePoll = undefined;
+}
+const queueTimer = storageEnabled() ? setInterval(() => void pollQueue(), 5000) : undefined;
+if (queueTimer) void pollQueue();
+logger.info({ storageQueue: Boolean(queueTimer) }, "workers_started");
 async function shutdown() {
   if (stopping) return;
   stopping = true;
   clearInterval(timer);
+  if (queueTimer) clearInterval(queueTimer);
   const forced = setTimeout(() => process.exit(1), 30000);
   forced.unref();
   await activeTick;
+  await activePoll;
   await Promise.all([notifications.close(), health.close()]);
   await Promise.all([notificationQueue.close(), healthQueue.close()]);
   await connection.quit();
@@ -83,6 +101,7 @@ async function shutdown() {
   if (redis.status !== "wait") await redis.quit();
   closeMailer();
   await closeDatabase();
+  await telemetry.flush();
   clearTimeout(forced);
 }
 process.on("SIGTERM", () => void shutdown());

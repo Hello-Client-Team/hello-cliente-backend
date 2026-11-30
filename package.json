@@ -20,8 +20,11 @@
     "admin:create": "tsx scripts/create-admin.ts"
   },
   "dependencies": {
+    "@azure/storage-blob": "12.34.0",
+    "@azure/storage-queue": "12.32.0",
     "@prisma/adapter-pg": "7.10.0",
     "@prisma/client": "7.10.0",
+    "applicationinsights": "2.9.8",
     "bcrypt": "6.0.0",
     "bullmq": "6.3.4",
     "cookie-parser": "1.4.7",

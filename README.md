@@ -86,6 +86,14 @@ O e-mail segue entrega pelo menos uma vez. Uma falha depois de o SMTP aceitar e 
 
 O direito de excluir a conta da plataforma não se confunde com a revogação de um Match. Um fluxo completo de encerramento/anonymização da conta é uma evolução separada deste escopo de revogação por sistema.
 
+## Azure Storage e monitoramento
+
+- **Blob Storage:** `PUT /api/v1/developer/projects/{id}/cover` (dev dono do projeto, corpo binário `image/png`, `image/jpeg` ou `image/webp`, até `AZURE_COVER_MAX_BYTES`) grava a capa em `capas-projetos/projetos/{id}/capa`. O tipo é conferido pela assinatura do arquivo. `GET /api/v1/projects/{id}/cover` só atende projetos APPROVED e redireciona para uma URL SAS somente leitura válida por 10 minutos; o container é privado.
+- **Queue Storage:** cadastro, edição e envio de capa publicam eventos (`PROJECT_SUBMITTED`, `PROJECT_UPDATED`, `PROJECT_COVER_UPLOADED`) na fila `eventos-projetos`. O worker consome a cada 5 s com visibilidade de 60 s, apaga o que processou e move para `eventos-projetos-poison` após 5 tentativas. Falha na fila não desfaz a gravação no banco.
+- **Application Insights:** com `APPLICATIONINSIGHTS_CONNECTION_STRING`, API (`hello-cliente-api`) e worker (`hello-cliente-worker`) enviam requisições por rota, exceções, dependências do Storage, eventos e contadores de desempenho, sem corpo, cabeçalhos ou query strings.
+
+Os recursos do Azure são criados pelo script `implantar.ps1` da atividade (Storage RA-GRS com soft delete e versionamento, Log Analytics, Application Insights e alertas).
+
 ## Administração
 
 Não há cadastro público de administradores. Em uma sessão privada de terminal, defina ADMIN_NAME, ADMIN_EMAIL e ADMIN_PASSWORD no ambiente e execute `npm run admin:create`. O comando recusa e-mail já existente e não promove usuários silenciosamente. Retire as variáveis da sessão após o uso. MFA administrativo e políticas organizacionais podem ser acrescentados antes de uma operação de maior risco.

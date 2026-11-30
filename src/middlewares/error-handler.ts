@@ -3,6 +3,7 @@ import { ZodError } from "zod";
 import { Prisma } from "../generated/prisma/client.js";
 import { AppError } from "../shared/errors.js";
 import { logger } from "../config/logger.js";
+import { telemetry } from "../config/telemetry.js";
 export const errorHandler: ErrorRequestHandler = (error, req, res, _next) => {
   if (res.headersSent) return _next(error);
   if (error instanceof ZodError) {
@@ -69,6 +70,7 @@ export const errorHandler: ErrorRequestHandler = (error, req, res, _next) => {
     },
     "request_failed",
   );
+  telemetry.exception(error, { requestId: String(req.id ?? "") });
   res
     .status(500)
     .json({

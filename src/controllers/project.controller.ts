@@ -11,6 +11,16 @@ import {
 import * as service from "../services/project.service.js";
 import { projectModel } from "../models/project.model.js";
 import { notFound } from "../shared/errors.js";
+import { logger } from "../config/logger.js";
+import { publishProjectEvent, storageEnabled, type ProjectEvent } from "../integrations/azure-storage.js";
+
+/** Avisa a fila do Azure sem bloquear a resposta: a gravação no banco já foi concluída. */
+function notifyQueue(type: ProjectEvent["type"], projectId: string, actorId: string) {
+  if (!storageEnabled()) return;
+  publishProjectEvent({ type, projectId, actorId }).catch(() =>
+    logger.error({ projectId, type }, "queue_publish_failed"),
+  );
+}
 export const projectController = {
   operations: async (_req: Request, res: Response) => {
     const [failedEvents, overdue, unnotified] = await Promise.all([
@@ -28,23 +38,23 @@ export const projectController = {
     res.json({
       data: await service.getPublicProject(uuid.parse(req.params.id)),
     }),
-  create: async (req: Request, res: Response) =>
-    res
-      .status(201)
-      .json({
-        data: await service.saveProject(
-          req.actor!.id,
-          projectInput.parse(req.body),
-        ),
-      }),
-  edit: async (req: Request, res: Response) =>
-    res.json({
-      data: await service.saveProject(
-        req.actor!.id,
-        projectInput.parse(req.body),
-        uuid.parse(req.params.id),
-      ),
-    }),
+  create: async (req: Request, res: Response) => {
+    const project = await service.saveProject(
+      req.actor!.id,
+      projectInput.parse(req.body),
+    );
+    notifyQueue("PROJECT_SUBMITTED", project.id, req.actor!.id);
+    res.status(201).json({ data: project });
+  },
+  edit: async (req: Request, res: Response) => {
+    const project = await service.saveProject(
+      req.actor!.id,
+      projectInput.parse(req.body),
+      uuid.parse(req.params.id),
+    );
+    notifyQueue("PROJECT_UPDATED", project.id, req.actor!.id);
+    res.json({ data: project });
+  },
   mine: async (req: Request, res: Response) => {
     const { page, limit } = pagination.parse(req.query);
     const [items, total] = await Promise.all([

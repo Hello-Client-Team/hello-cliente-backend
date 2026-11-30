@@ -42,6 +42,13 @@ const schema = z
     HEALTH_INTERVAL_HOURS: z.coerce.number().min(1).max(168).default(6),
     HEALTH_FAILURE_THRESHOLD: z.coerce.number().int().min(1).max(20).default(3),
     HEALTH_TIMEOUT_MS: z.coerce.number().min(1000).max(30000).default(8000),
+    // Azure Storage (Blob: capas dos projetos; Queue: eventos de projeto). Opcional: sem a conexão, os recursos respondem 503.
+    AZURE_STORAGE_CONNECTION_STRING: optional,
+    AZURE_STORAGE_CONTAINER: z.string().min(3).default("capas-projetos"),
+    AZURE_STORAGE_QUEUE: z.string().min(3).default("eventos-projetos"),
+    AZURE_COVER_MAX_BYTES: z.coerce.number().int().min(10240).max(5242880).default(2097152),
+    // Azure Monitor / Application Insights. Opcional: sem a conexão, a telemetria fica desligada.
+    APPLICATIONINSIGHTS_CONNECTION_STRING: optional,
   })
   .superRefine((v, ctx) => {
     if (v.NODE_ENV === "production") {

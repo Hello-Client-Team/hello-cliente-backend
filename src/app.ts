@@ -13,6 +13,7 @@ import { redis } from "./config/redis.js";
 import { rateLimit } from "./middlewares/security.js";
 import { errorHandler } from "./middlewares/error-handler.js";
 import { AppError } from "./shared/errors.js";
+import { requestTelemetry } from "./config/telemetry.js";
 export function createApp() {
   const app = express();
   app.disable("x-powered-by");
@@ -22,6 +23,7 @@ export function createApp() {
   );
   app.set("query parser", "simple");
   app.use(helmet({ referrerPolicy: { policy: "no-referrer" } }));
+  app.use(requestTelemetry);
   app.use(
     pinoHttp({
       logger,
